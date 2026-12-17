@@ -2,8 +2,10 @@ package com.pawcare.service;
 
 import com.pawcare.error.ApiException;
 import com.pawcare.model.KennelType;
+import com.pawcare.model.RescheduleLog;
 import com.pawcare.model.Stay;
 import com.pawcare.model.StayStatus;
+import com.pawcare.repository.RescheduleLogRepository;
 import com.pawcare.repository.StayRepository;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,10 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StayService {
   private final StayRepository stays;
+  private final RescheduleLogRepository logs;
   private final LocalDate today;
 
-  public StayService(StayRepository stays, @Value("${pawcare.today}") String today) {
+  public StayService(StayRepository stays, RescheduleLogRepository logs,
+                     @Value("${pawcare.today}") String today) {
     this.stays = stays;
+    this.logs = logs;
     this.today = StayInput.date(today);
   }
 
@@ -64,6 +69,32 @@ public class StayService {
   public Stay cancel(long id) {
     Stay stay = lockStay(id);
     stay.cancel();
+    return stay;
+  }
+
+  public record MoveResult(Stay stay, int fee, List<RescheduleLog> history) {}
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public MoveResult reschedule(long id, String rawDate) {
+    Stay stay = lockStay(id);
+    stay.requireBooked();
+    LocalDate date = StayInput.date(rawDate);
+    stay.validateMove(date, today);
+    requireCapacity(date, stay.getKennelType());
+    RescheduleLog log = logs.save(stay.reschedule(date, today));
+    return new MoveResult(stay, log.getFee(), logs.findByStayIdOrderByIdAsc(id));
+  }
+
+  @Transactional(readOnly = true)
+  public List<RescheduleLog> history(long id) {
+    if (!stays.existsById(id)) throw ApiException.missing(id);
+    return logs.findByStayIdOrderByIdAsc(id);
+  }
+
+  @Transactional
+  public Stay complete(long id, String code) {
+    Stay stay = lockStay(id);
+    stay.complete(code);
     return stay;
   }
 }

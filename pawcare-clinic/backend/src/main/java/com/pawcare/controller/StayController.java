@@ -1,5 +1,6 @@
 package com.pawcare.controller;
 
+import com.pawcare.model.RescheduleLog;
 import com.pawcare.model.Stay;
 import com.pawcare.service.StayService;
 import java.util.List;
@@ -30,5 +31,23 @@ public class StayController {
   @PostMapping("/{id}/cancel")
   public Stay cancel(@PathVariable long id) {
     return service.cancel(id);
+  }
+
+  public record MoveRequest(String newDate) {}
+  public record CompletionRequest(String loyaltyCode) {}
+
+  @PostMapping("/{id}/reschedule")
+  public StayService.MoveResult reschedule(@PathVariable long id, @RequestBody MoveRequest request) {
+    return service.reschedule(id, request.newDate());
+  }
+
+  @GetMapping("/{id}/history")
+  public List<RescheduleLog> history(@PathVariable long id) {
+    return service.history(id);
+  }
+
+  @PostMapping("/{id}/complete")
+  public Stay complete(@PathVariable long id, @RequestBody(required = false) CompletionRequest request) {
+    return service.complete(id, request == null ? null : request.loyaltyCode());
   }
 }

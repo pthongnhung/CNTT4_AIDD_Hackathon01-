@@ -31,4 +31,6 @@ public interface StayRepository extends JpaRepository<Stay, Long> {
   String lockKennelType(@Param("type") String type);
 
   long countByCheckInDateAndKennelTypeAndStatus(LocalDate date, KennelType type, StayStatus status);
+
+  List<Stay> findByCheckInDate(LocalDate date);
 }
